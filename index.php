@@ -194,7 +194,30 @@ function getTranslations() {
             'global_api_settings' => 'Global API Restrictions',
             'example_token_url' => 'Usage URL (Dynamic Token)',
             'example_session_url' => 'Usage URL (Active Session)',
-            'session_url_help' => 'This link only works while you are logged in this browser.'
+            'session_url_help' => 'This link only works while you are logged in this browser.',
+            'groups' => 'Groups',
+            'group' => 'Group',
+            'private_url' => 'Private',
+            'shared_group' => 'Shared Group',
+            'create_group' => 'Create Group',
+            'group_name' => 'Group Name',
+            'manage_groups' => 'Manage Groups',
+            'manage_membership' => 'Membership',
+            'save_groups' => 'Save Groups',
+            'assign_access' => 'Access',
+            'assign_group_help' => 'Private URLs are only visible to you. Group URLs are visible to every member of the selected group.',
+            'no_groups' => 'No groups yet.',
+            'confirm_delete_group' => 'Delete this group? URLs in this group will become private.',
+            'msg_group_created' => 'Group created.',
+            'msg_group_deleted' => 'Group deleted.',
+            'msg_group_exists' => 'Group name is already used.',
+            'msg_groups_updated' => 'Group membership updated.',
+            'msg_group_invalid' => 'Invalid group selection.',
+            'access_col' => 'Access',
+            'members_col' => 'Members',
+            'group_name_required' => 'Group name is required.',
+            'msg_cannot_delete_self' => 'You cannot delete your own account.',
+            'msg_cannot_demote_self' => 'You cannot demote your own account.'
         ],
         'id' => [
             'setup_wizard' => 'Wizard Instalasi',
@@ -277,7 +300,30 @@ function getTranslations() {
             'global_api_settings' => 'Pembatasan API Global',
             'example_token_url' => 'URL Siap Pakai (Token Dinamis)',
             'example_session_url' => 'URL Siap Pakai (Sesi Aktif)',
-            'session_url_help' => 'Link ini hanya berfungsi selama Anda login di browser ini.'
+            'session_url_help' => 'Link ini hanya berfungsi selama Anda login di browser ini.',
+            'groups' => 'Grup',
+            'group' => 'Grup',
+            'private_url' => 'Privat',
+            'shared_group' => 'Grup Bersama',
+            'create_group' => 'Buat Grup',
+            'group_name' => 'Nama Grup',
+            'manage_groups' => 'Kelola Grup',
+            'manage_membership' => 'Keanggotaan',
+            'save_groups' => 'Simpan Grup',
+            'assign_access' => 'Akses',
+            'assign_group_help' => 'URL privat hanya terlihat untuk Anda. URL grup terlihat untuk semua anggota grup yang dipilih.',
+            'no_groups' => 'Belum ada grup.',
+            'confirm_delete_group' => 'Hapus grup ini? Semua URL di grup ini akan menjadi privat.',
+            'msg_group_created' => 'Grup berhasil dibuat.',
+            'msg_group_deleted' => 'Grup berhasil dihapus.',
+            'msg_group_exists' => 'Nama grup sudah digunakan.',
+            'msg_groups_updated' => 'Keanggotaan grup berhasil diperbarui.',
+            'msg_group_invalid' => 'Pilihan grup tidak valid.',
+            'access_col' => 'Akses',
+            'members_col' => 'Anggota',
+            'group_name_required' => 'Nama grup wajib diisi.',
+            'msg_cannot_delete_self' => 'Anda tidak dapat menghapus akun sendiri.',
+            'msg_cannot_demote_self' => 'Anda tidak dapat menurunkan akun sendiri.'
         ]
     ];
 }
@@ -714,6 +760,60 @@ try {
     try {
         $pdo->exec("ALTER TABLE users ADD COLUMN api_key VARCHAR(64)");
     } catch (Exception $e) {}
+
+    if ($dbType === 'mysql') {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS groups (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL UNIQUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS user_groups (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            group_id INTEGER NOT NULL,
+            UNIQUE KEY unique_user_group (user_id, group_id),
+            INDEX idx_user_groups_user_id (user_id),
+            INDEX idx_user_groups_group_id (group_id),
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY(group_id) REFERENCES groups(id) ON DELETE CASCADE
+        );");
+    } elseif ($dbType === 'pgsql') {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS groups (
+            id SERIAL PRIMARY KEY,
+            name VARCHAR(100) NOT NULL UNIQUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS user_groups (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            group_id INTEGER NOT NULL,
+            UNIQUE (user_id, group_id),
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY(group_id) REFERENCES groups(id) ON DELETE CASCADE
+        );");
+        try {
+            $pdo->exec("CREATE INDEX IF NOT EXISTS idx_user_groups_user_id ON user_groups(user_id)");
+            $pdo->exec("CREATE INDEX IF NOT EXISTS idx_user_groups_group_id ON user_groups(group_id)");
+        } catch (Exception $e) {}
+    } else {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS groups (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name VARCHAR(100) NOT NULL UNIQUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS user_groups (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            group_id INTEGER NOT NULL,
+            UNIQUE (user_id, group_id),
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY(group_id) REFERENCES groups(id) ON DELETE CASCADE
+        );");
+        try {
+            $pdo->exec("CREATE INDEX IF NOT EXISTS idx_user_groups_user_id ON user_groups(user_id)");
+            $pdo->exec("CREATE INDEX IF NOT EXISTS idx_user_groups_group_id ON user_groups(group_id)");
+        } catch (Exception $e) {}
+    }
     
     // Ensure all users have an api_key
     $stmt = $pdo->query("SELECT id FROM users WHERE api_key IS NULL OR api_key = ''");
@@ -731,7 +831,9 @@ try {
             short_code VARCHAR(50) NOT NULL UNIQUE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             user_id INTEGER DEFAULT 1,
+            group_id INTEGER DEFAULT NULL,
             INDEX idx_user_id (user_id),
+            INDEX idx_group_id (group_id),
             INDEX idx_short_code (short_code)
         );");
     } elseif ($dbType === 'pgsql') {
@@ -740,11 +842,13 @@ try {
             long_url TEXT NOT NULL,
             short_code VARCHAR(50) NOT NULL UNIQUE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            user_id INTEGER DEFAULT 1
+            user_id INTEGER DEFAULT 1,
+            group_id INTEGER DEFAULT NULL
         );");
         // Create indexes separately for PostgreSQL
         try {
             $pdo->exec("CREATE INDEX IF NOT EXISTS idx_urls_user_id ON urls(user_id)");
+            $pdo->exec("CREATE INDEX IF NOT EXISTS idx_urls_group_id ON urls(group_id)");
             $pdo->exec("CREATE INDEX IF NOT EXISTS idx_urls_short_code ON urls(short_code)");
         } catch (Exception $e) {}
     } else {
@@ -753,11 +857,13 @@ try {
             long_url TEXT NOT NULL,
             short_code VARCHAR(50) NOT NULL UNIQUE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            user_id INTEGER DEFAULT 1
+            user_id INTEGER DEFAULT 1,
+            group_id INTEGER DEFAULT NULL
         );");
         // Create indexes for SQLite
         try {
             $pdo->exec("CREATE INDEX IF NOT EXISTS idx_urls_user_id ON urls(user_id)");
+            $pdo->exec("CREATE INDEX IF NOT EXISTS idx_urls_group_id ON urls(group_id)");
             $pdo->exec("CREATE INDEX IF NOT EXISTS idx_urls_short_code ON urls(short_code)");
         } catch (Exception $e) {}
     }
@@ -765,6 +871,9 @@ try {
     // Migration: Add user_id to urls if not exists
     try {
         $pdo->exec("ALTER TABLE urls ADD COLUMN user_id INTEGER DEFAULT 1");
+    } catch (Exception $e) {}
+    try {
+        $pdo->exec("ALTER TABLE urls ADD COLUMN group_id INTEGER DEFAULT NULL");
     } catch (Exception $e) {}
 
     // Buat tabel visits (Statistik) dengan optimasi
@@ -968,6 +1077,86 @@ function validateCsrf() {
     if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
         die(__('error_csrf'));
     }
+}
+}
+
+if (!function_exists('getUserGroupIds')) {
+function getUserGroupIds($userId) {
+    global $pdo;
+    $stmt = $pdo->prepare("SELECT group_id FROM user_groups WHERE user_id = ?");
+    $stmt->execute([$userId]);
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+}
+
+if (!function_exists('getAllGroups')) {
+function getAllGroups() {
+    global $pdo;
+    $stmt = $pdo->query("SELECT id, name FROM groups ORDER BY name ASC");
+    return $stmt->fetchAll();
+}
+}
+
+if (!function_exists('getAssignableGroups')) {
+function getAssignableGroups($userId, $isAdmin) {
+    global $pdo;
+    if ($isAdmin) {
+        return getAllGroups();
+    }
+    $stmt = $pdo->prepare("SELECT g.id, g.name FROM groups g INNER JOIN user_groups ug ON ug.group_id = g.id WHERE ug.user_id = ? ORDER BY g.name ASC");
+    $stmt->execute([$userId]);
+    return $stmt->fetchAll();
+}
+}
+
+if (!function_exists('normalizeAssignedGroupId')) {
+function normalizeAssignedGroupId($rawGroupId, $assignableGroups) {
+    if ($rawGroupId === '' || $rawGroupId === null) {
+        return null;
+    }
+    $groupId = (int)$rawGroupId;
+    foreach ($assignableGroups as $group) {
+        if ((int)$group['id'] === $groupId) {
+            return $groupId;
+        }
+    }
+    return false;
+}
+}
+
+if (!function_exists('buildAccessibleUrlCondition')) {
+function buildAccessibleUrlCondition($userId, $isAdmin, &$params, $tableAlias = 'urls') {
+    if ($isAdmin) {
+        $params = [];
+        return "1=1";
+    }
+
+    $groupIds = getUserGroupIds($userId);
+    $params = [$userId];
+    $clauses = ["$tableAlias.user_id = ?"];
+
+    if (!empty($groupIds)) {
+        $placeholders = implode(',', array_fill(0, count($groupIds), '?'));
+        $clauses[] = "$tableAlias.group_id IN ($placeholders)";
+        foreach ($groupIds as $groupId) {
+            $params[] = $groupId;
+        }
+    }
+
+    return '(' . implode(' OR ', $clauses) . ')';
+}
+}
+
+if (!function_exists('findAccessibleUrlById')) {
+function findAccessibleUrlById($urlId, $userId, $isAdmin) {
+    global $pdo;
+    $params = [];
+    $condition = buildAccessibleUrlCondition($userId, $isAdmin, $params, 'u');
+    array_unshift($params, $urlId);
+    $sql = "SELECT u.*, g.name AS group_name FROM urls u LEFT JOIN groups g ON g.id = u.group_id WHERE u.id = ? AND $condition LIMIT 1";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetch();
 }
 }
 
@@ -1440,8 +1629,11 @@ function handleApiRequest() {
     if (($path === '/api/shorten' || $path === '/api-shorten')) {
          $longUrl = $_REQUEST['longurl'] ?? '';
          $unique = $_REQUEST['unique'] ?? '';
+         $assignableGroups = getAssignableGroups($user['id'], !empty($user['is_admin']));
+         $groupId = normalizeAssignedGroupId($_REQUEST['group_id'] ?? '', $assignableGroups);
 
          if (empty($longUrl) || !filter_var($longUrl, FILTER_VALIDATE_URL)) jsonResponse(400, "Invalid longurl");
+         if ($groupId === false) jsonResponse(400, "Invalid group");
          
          if (empty($unique)) $unique = generateCode();
          if (!preg_match('/^[a-zA-Z0-9\-_]+$/', $unique)) jsonResponse(400, "Invalid code format");
@@ -1451,8 +1643,8 @@ function handleApiRequest() {
          $stmt->execute([$unique]);
          if ($stmt->fetchColumn() > 0) jsonResponse(400, "Code already taken");
 
-         $stmt = $pdo->prepare("INSERT INTO urls (long_url, short_code, user_id) VALUES (?, ?, ?)");
-         $stmt->execute([$longUrl, $unique, $user['id']]);
+         $stmt = $pdo->prepare("INSERT INTO urls (long_url, short_code, user_id, group_id) VALUES (?, ?, ?, ?)");
+         $stmt->execute([$longUrl, $unique, $user['id'], $groupId]);
          
          echo getBaseUrl() . BASE_PATH . "/" . $unique; // Plain text response for legacy compat
          exit;
@@ -1460,18 +1652,17 @@ function handleApiRequest() {
 
     // List URLs
     if ($path === '/api/urls' && $method === 'GET') {
-        $stmt = $pdo->prepare("SELECT id, long_url, short_code, created_at, (SELECT COUNT(*) FROM visits WHERE url_id = urls.id) as hits FROM urls WHERE user_id = ? ORDER BY created_at DESC LIMIT 100");
-        $stmt->execute([$user['id']]);
+        $params = [];
+        $condition = buildAccessibleUrlCondition($user['id'], !empty($user['is_admin']), $params, 'urls');
+        $stmt = $pdo->prepare("SELECT urls.id, urls.long_url, urls.short_code, urls.created_at, urls.group_id, g.name AS group_name, (SELECT COUNT(*) FROM visits WHERE url_id = urls.id) as hits FROM urls LEFT JOIN groups g ON g.id = urls.group_id WHERE $condition ORDER BY urls.created_at DESC LIMIT 100");
+        $stmt->execute($params);
         jsonResponse(200, "OK", ['data' => $stmt->fetchAll()]);
     }
 
     // URL Stats
     if ($path === '/api/stats' && $method === 'GET') {
         $id = $_GET['id'] ?? 0;
-        // Verify ownership
-        $stmt = $pdo->prepare("SELECT * FROM urls WHERE id = ? AND user_id = ?");
-        $stmt->execute([$id, $user['id']]);
-        if (!$stmt->fetch()) jsonResponse(404, "URL not found or access denied");
+        if (!findAccessibleUrlById($id, $user['id'], !empty($user['is_admin']))) jsonResponse(404, "URL not found or access denied");
 
         $stmt = $pdo->prepare("SELECT COUNT(*) as total, COUNT(DISTINCT ip_address) as unique_visits FROM visits WHERE url_id = ?");
         $stmt->execute([$id]);
@@ -1485,11 +1676,15 @@ function handleApiRequest() {
         $id = $input['id'] ?? 0;
         $longUrl = $input['long_url'] ?? '';
         $shortCode = $input['short_code'] ?? '';
+        $assignableGroups = getAssignableGroups($user['id'], !empty($user['is_admin']));
+        $groupId = normalizeAssignedGroupId($input['group_id'] ?? '', $assignableGroups);
 
         if (!filter_var($longUrl, FILTER_VALIDATE_URL)) jsonResponse(400, "Invalid URL");
+        if ($groupId === false) jsonResponse(400, "Invalid group");
+        if (!findAccessibleUrlById($id, $user['id'], !empty($user['is_admin']))) jsonResponse(404, "URL not found or access denied");
 
-        $stmt = $pdo->prepare("UPDATE urls SET long_url = ?, short_code = ? WHERE id = ? AND user_id = ?");
-        if ($stmt->execute([$longUrl, $shortCode, $id, $user['id']])) {
+        $stmt = $pdo->prepare("UPDATE urls SET long_url = ?, short_code = ?, group_id = ? WHERE id = ?");
+        if ($stmt->execute([$longUrl, $shortCode, $groupId, $id])) {
             jsonResponse(200, "Updated");
         }
         jsonResponse(400, "Update failed (Check ID/Ownership)");
@@ -1499,8 +1694,9 @@ function handleApiRequest() {
     if ($path === '/api/delete' && $method === 'POST') {
         $input = json_decode(file_get_contents('php://input'), true);
         $id = $input['id'] ?? 0;
-        $stmt = $pdo->prepare("DELETE FROM urls WHERE id = ? AND user_id = ?");
-        if ($stmt->execute([$id, $user['id']])) {
+        if (!findAccessibleUrlById($id, $user['id'], !empty($user['is_admin']))) jsonResponse(404, "URL not found or access denied");
+        $stmt = $pdo->prepare("DELETE FROM urls WHERE id = ?");
+        if ($stmt->execute([$id])) {
              jsonResponse(200, "Deleted");
         }
         jsonResponse(400, "Delete failed");
@@ -1945,11 +2141,14 @@ if ($uri === BASE_PATH . '/update') {
     }
 
     if ($method === 'POST') {
+        validateCsrf();
         $id = $_POST['id'] ?? '';
         $longUrl = $_POST['long_url'] ?? '';
         $shortCode = $_POST['short_code'] ?? '';
+        $assignableGroups = getAssignableGroups($_SESSION['user_id'], !empty($_SESSION['is_admin']));
+        $groupId = normalizeAssignedGroupId($_POST['group_id'] ?? '', $assignableGroups);
 
-        if (!empty($id) && filter_var($longUrl, FILTER_VALIDATE_URL) && !empty($shortCode)) {
+        if (!empty($id) && filter_var($longUrl, FILTER_VALIDATE_URL) && !empty($shortCode) && $groupId !== false) {
             // Validasi karakter short_code
             if (!preg_match('/^[a-zA-Z0-9\-_]+$/', $shortCode)) {
                  // Error handling untuk karakter tidak valid (silent fail for now or redirect with error in future)
@@ -1961,8 +2160,10 @@ if ($uri === BASE_PATH . '/update') {
                 if ($stmt->fetchColumn() > 0) {
                      // Handle error appropriately or redirect with error
                 } else {
-                    $stmt = $pdo->prepare("UPDATE urls SET long_url = ?, short_code = ? WHERE id = ?");
-                    $stmt->execute([$longUrl, $shortCode, $id]);
+                    if (findAccessibleUrlById($id, $_SESSION['user_id'], !empty($_SESSION['is_admin']))) {
+                        $stmt = $pdo->prepare("UPDATE urls SET long_url = ?, short_code = ?, group_id = ? WHERE id = ?");
+                        $stmt->execute([$longUrl, $shortCode, $groupId, $id]);
+                    }
                 }
             }
         }
@@ -1982,8 +2183,10 @@ if ($uri === BASE_PATH . '/delete') {
         validateCsrf();
         $id = $_POST['id'] ?? '';
         if (!empty($id)) {
-            $stmt = $pdo->prepare("DELETE FROM urls WHERE id = ?");
-            $stmt->execute([$id]);
+            if (findAccessibleUrlById($id, $_SESSION['user_id'], !empty($_SESSION['is_admin']))) {
+                $stmt = $pdo->prepare("DELETE FROM urls WHERE id = ?");
+                $stmt->execute([$id]);
+            }
         }
     }
     header('Location: ' . BASE_PATH . '/admin');
@@ -2006,9 +2209,7 @@ if ($uri === BASE_PATH . '/stats') {
     }
 
     // Get URL Info
-    $stmt = $pdo->prepare("SELECT * FROM urls WHERE id = ?");
-    $stmt->execute([$id]);
-    $urlData = $stmt->fetch();
+    $urlData = findAccessibleUrlById($id, $_SESSION['user_id'], !empty($_SESSION['is_admin']));
 
     if (!$urlData) {
         die("URL tidak ditemukan.");
@@ -2248,14 +2449,18 @@ if ($uri === BASE_PATH . '/admin') {
 
     $username = $_SESSION['username'];
     $message = "";
+    $assignableGroups = getAssignableGroups($_SESSION['user_id'], !empty($_SESSION['is_admin']));
 
     // Handle Create URL
     if ($method === 'POST') {
         validateCsrf();
         $longUrl = $_POST['long_url'] ?? '';
         $shortCode = $_POST['short_code'] ?? '';
+        $groupId = normalizeAssignedGroupId($_POST['group_id'] ?? '', $assignableGroups);
 
-        if (filter_var($longUrl, FILTER_VALIDATE_URL)) {
+        if ($groupId === false) {
+            $message = "<div class='notification is-danger'>" . __('msg_group_invalid') . "</div>";
+        } elseif (filter_var($longUrl, FILTER_VALIDATE_URL)) {
             if (empty($shortCode)) {
                 $shortCode = generateCode();
             }
@@ -2271,8 +2476,8 @@ if ($uri === BASE_PATH . '/admin') {
                     $message = "<p style='color:red;'>" . sprintf(__('error_code_used'), $shortCode) . "</p>";
                 } else {
                     try {
-                        $stmt = $pdo->prepare("INSERT INTO urls (long_url, short_code, user_id) VALUES (?, ?, ?)");
-                        $stmt->execute([$longUrl, $shortCode, $_SESSION['user_id']]);
+                        $stmt = $pdo->prepare("INSERT INTO urls (long_url, short_code, user_id, group_id) VALUES (?, ?, ?, ?)");
+                        $stmt->execute([$longUrl, $shortCode, $_SESSION['user_id'], $groupId]);
                         $baseUrl = getBaseUrl();
                         $message = "<p style='color:green;'>" . __('success_created') . " <a href='$baseUrl" . BASE_PATH . "/$shortCode' target='_blank'>$baseUrl" . BASE_PATH . "/$shortCode</a></p>";
                     } catch (Exception $e) {
@@ -2350,8 +2555,13 @@ if ($uri === BASE_PATH . '/admin') {
     echo "<div class='field has-addons'>";
     echo "<div class='control is-expanded'><input class='input' type='text' name='long_url' placeholder='" . __('long_url_ph') . "' required></div>";
     echo "<div class='control'><input class='input' type='text' name='short_code' placeholder='" . __('short_code_ph') . "'></div>";
-    echo "<div class='control'><button class='button is-info' type='submit'>" . __('shorten_btn') . "</button></div>";
     echo "</div>";
+    echo "<div class='field mt-3'><label class='label'>" . __('assign_access') . "</label><div class='control'><div class='select is-fullwidth'><select name='group_id'><option value=''>" . __('private_url') . "</option>";
+    foreach ($assignableGroups as $group) {
+        echo "<option value='" . (int)$group['id'] . "'>" . htmlspecialchars($group['name']) . "</option>";
+    }
+    echo "</select></div></div><p class='help'>" . __('assign_group_help') . "</p></div>";
+    echo "<div class='field'><button class='button is-info' type='submit'>" . __('shorten_btn') . "</button></div>";
     echo "</form>";
     echo "</div>"; // card-content
     echo "</div>"; // card
@@ -2363,11 +2573,14 @@ if ($uri === BASE_PATH . '/admin') {
     $search = $_GET['q'] ?? '';
 
     // Ambil data (Filter by User)
-    $sql = "SELECT *, 
+    $params = [];
+    $accessCondition = buildAccessibleUrlCondition($_SESSION['user_id'], !empty($_SESSION['is_admin']), $params, 'urls');
+    $sql = "SELECT urls.*, g.name AS group_name,
             (SELECT COUNT(*) FROM visits WHERE visits.url_id = urls.id) as total_clicks,
             (SELECT COUNT(DISTINCT ip_address) FROM visits WHERE visits.url_id = urls.id) as unique_clicks
-            FROM urls WHERE user_id = ?";
-    $params = [$_SESSION['user_id']];
+            FROM urls
+            LEFT JOIN groups g ON g.id = urls.group_id
+            WHERE $accessCondition";
     
     if (!empty($search)) {
         $sql .= " AND (long_url LIKE ? OR short_code LIKE ?)";
@@ -2381,8 +2594,9 @@ if ($uri === BASE_PATH . '/admin') {
     $urls = $stmt->fetchAll();
 
     // Hitung total data untuk pagination (Filter by User)
-    $sqlCount = "SELECT COUNT(*) FROM urls WHERE user_id = ?";
-    $countParams = [$_SESSION['user_id']];
+    $countParams = [];
+    $countCondition = buildAccessibleUrlCondition($_SESSION['user_id'], !empty($_SESSION['is_admin']), $countParams, 'urls');
+    $sqlCount = "SELECT COUNT(*) FROM urls WHERE $countCondition";
     if (!empty($search)) {
         $sqlCount .= " AND (long_url LIKE ? OR short_code LIKE ?)";
         $countParams[] = "%$search%";
@@ -2416,22 +2630,24 @@ if ($uri === BASE_PATH . '/admin') {
     echo "<div class='table-container'>";
     echo "<table class='table is-striped is-hoverable is-fullwidth is-responsive-cards'>";
     // Removed ID Column, Added Actions Column
-    echo "<thead><tr><th>" . __('original_url') . "</th><th>" . __('short_url') . "</th><th>Unique/Hits</th><th width='200'>" . __('actions') . "</th></tr></thead>";
+    echo "<thead><tr><th>" . __('original_url') . "</th><th>" . __('short_url') . "</th><th>" . __('access_col') . "</th><th>Unique/Hits</th><th width='200'>" . __('actions') . "</th></tr></thead>";
     echo "<tbody>";
     foreach ($urls as $u) {
         $shortLink = getBaseUrl() . BASE_PATH . "/" . $u['short_code'];
         $longUrlDisplay = htmlspecialchars($u['long_url']);
+        $accessLabel = empty($u['group_id']) ? __('private_url') : htmlspecialchars($u['group_name']);
         echo "<tr>";
         // echo "<td data-label='ID'>{$u['id']}</td>"; // Removed ID Display
         echo "<td data-label='URL Asli' style='max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;' title='$longUrlDisplay'>$longUrlDisplay</td>";
         echo "<td data-label='URL Pendek'><a href='$shortLink' target='_blank'>{$u['short_code']}</a></td>";
+        echo "<td data-label='" . __('access_col') . "'><span class='tag is-light'>$accessLabel</span></td>";
         echo "<td data-label='Unique/Hits'>" . ($u['unique_clicks'] ?? 0) . " / " . ($u['total_clicks'] ?? 0) . "</td>";
         // echo "<td data-label='Dibuat'>{$u['created_at']}</td>"; // Removed Date
         echo "<td data-label='Aksi'>";
         // Action Buttons
         echo "<div class='buttons are-small'>";
         echo "<a class='button is-warning' href='" . BASE_PATH . "/stats?id={$u['id']}' title='" . __('stats') . "'><i class='fas fa-chart-bar'></i></a>";
-        echo "<button class='button is-info' onclick='openEditModal(\"{$u['id']}\", \"" . htmlspecialchars($u['long_url'], ENT_QUOTES) . "\", \"{$u['short_code']}\")' title='" . __('edit') . "'><i class='fas fa-edit'></i></button>";
+        echo "<button class='button is-info' onclick='openEditModal(\"{$u['id']}\", \"" . htmlspecialchars($u['long_url'], ENT_QUOTES) . "\", \"{$u['short_code']}\", \"" . htmlspecialchars((string)($u['group_id'] ?? ''), ENT_QUOTES) . "\")' title='" . __('edit') . "'><i class='fas fa-edit'></i></button>";
         echo "<button class='button is-success' onclick='copyToClipboard(\"$shortLink\")' title='" . __('copy') . "'><i class='fas fa-copy'></i></button>";
         echo "<button class='button is-dark' onclick='openQRModal(\"$shortLink\")' title='" . __('qr_code') . "'><i class='fas fa-qrcode'></i></button>";
         // Delete converted to Form
@@ -2493,6 +2709,11 @@ if ($uri === BASE_PATH . '/admin') {
     echo "<input type='hidden' name='id' id='edit_id'>";
     echo "<div class='field'><label class='label'>" . __('original_url') . "</label><div class='control'><input class='input' type='text' name='long_url' id='edit_long_url' required></div></div>";
     echo "<div class='field'><label class='label'>" . __('short_url') . "</label><div class='control'><input class='input' type='text' name='short_code' id='edit_short_code' required></div></div>";
+    echo "<div class='field'><label class='label'>" . __('assign_access') . "</label><div class='control'><div class='select is-fullwidth'><select name='group_id' id='edit_group_id'><option value=''>" . __('private_url') . "</option>";
+    foreach ($assignableGroups as $group) {
+        echo "<option value='" . (int)$group['id'] . "'>" . htmlspecialchars($group['name']) . "</option>";
+    }
+    echo "</select></div></div></div>";
     echo "<div class='field mt-4'><button class='button is-success is-fullwidth' type='submit'>" . __('save_pass') . "</button></div>";
     echo "</form>";
     echo "</section>";
@@ -2521,10 +2742,11 @@ if ($uri === BASE_PATH . '/admin') {
         });
     }
 
-    function openEditModal(id, longUrl, shortCode) {
+    function openEditModal(id, longUrl, shortCode, groupId) {
         document.getElementById('edit_id').value = id;
         document.getElementById('edit_long_url').value = longUrl;
         document.getElementById('edit_short_code').value = shortCode;
+        document.getElementById('edit_group_id').value = groupId;
         document.getElementById('editModal').classList.add('is-active');
     }
 
@@ -2607,11 +2829,47 @@ if ($uri === BASE_PATH . '/users') {
         $action = $_POST['action'] ?? '';
         $targetId = $_POST['user_id'] ?? '';
 
-        if (!empty($targetId)) {
+        if ($action === 'create_group') {
+            $groupName = trim($_POST['group_name'] ?? '');
+            if ($groupName === '') {
+                $message = "<div class='notification is-warning'>" . __('group_name_required') . "</div>";
+            } else {
+                $stmt = $pdo->prepare("SELECT COUNT(*) FROM groups WHERE name = ?");
+                $stmt->execute([$groupName]);
+                if ($stmt->fetchColumn() > 0) {
+                    $message = "<div class='notification is-warning'>" . __('msg_group_exists') . "</div>";
+                } else {
+                    $stmt = $pdo->prepare("INSERT INTO groups (name) VALUES (?)");
+                    $stmt->execute([$groupName]);
+                    $message = "<div class='notification is-success'>" . __('msg_group_created') . "</div>";
+                }
+            }
+        } elseif ($action === 'delete_group') {
+            $groupId = (int)($_POST['group_id'] ?? 0);
+            if ($groupId > 0) {
+                $pdo->prepare("UPDATE urls SET group_id = NULL WHERE group_id = ?")->execute([$groupId]);
+                $pdo->prepare("DELETE FROM user_groups WHERE group_id = ?")->execute([$groupId]);
+                $pdo->prepare("DELETE FROM groups WHERE id = ?")->execute([$groupId]);
+                $message = "<div class='notification is-success'>" . __('msg_group_deleted') . "</div>";
+            }
+        } elseif ($action === 'update_groups' && !empty($targetId)) {
+            $groupIds = $_POST['group_ids'] ?? [];
+            $groupIds = array_values(array_unique(array_filter(array_map('intval', $groupIds))));
+            $validGroupIds = array_map('intval', $pdo->query("SELECT id FROM groups")->fetchAll(PDO::FETCH_COLUMN));
+            $groupIds = array_values(array_intersect($groupIds, $validGroupIds));
+            $pdo->prepare("DELETE FROM user_groups WHERE user_id = ?")->execute([$targetId]);
+            if (!empty($groupIds)) {
+                $stmtInsert = $pdo->prepare("INSERT INTO user_groups (user_id, group_id) VALUES (?, ?)");
+                foreach ($groupIds as $groupId) {
+                    $stmtInsert->execute([$targetId, $groupId]);
+                }
+            }
+            $message = "<div class='notification is-success'>" . __('msg_groups_updated') . "</div>";
+        } elseif (!empty($targetId)) {
             if ($action === 'delete') {
                 // Prevent self-delete
                 if ($targetId == $_SESSION['user_id']) {
-                    $message = "<div class='notification is-danger'>Tidak dapat menghapus akun sendiri.</div>";
+                    $message = "<div class='notification is-danger'>" . __('msg_cannot_delete_self') . "</div>";
                 } else {
                      $stmt = $pdo->prepare("DELETE FROM users WHERE id = ?");
                     if ($stmt->execute([$targetId])) {
@@ -2637,6 +2895,9 @@ if ($uri === BASE_PATH . '/users') {
                 }
             } elseif ($action === 'demote') {
                 if ($targetId == $_SESSION['user_id']) {
+                    $message = "<div class='notification is-warning'>" . __('msg_cannot_demote_self') . "</div>";
+                } else {
+                    $stmt = $pdo->prepare("UPDATE users SET is_admin = 0 WHERE id = ?");
                     if ($stmt->execute([$targetId])) {
                          $message = "<div class='notification is-success'>" . __('msg_demoted') . "</div>";
                     }
@@ -2648,6 +2909,19 @@ if ($uri === BASE_PATH . '/users') {
     // Get Users
     $stmt = $pdo->query("SELECT * FROM users ORDER BY id ASC");
     $users = $stmt->fetchAll();
+    $groups = getAllGroups();
+
+    $membershipMap = [];
+    $stmtMemberships = $pdo->query("SELECT ug.user_id, ug.group_id, g.name FROM user_groups ug INNER JOIN groups g ON g.id = ug.group_id ORDER BY g.name ASC");
+    foreach ($stmtMemberships->fetchAll() as $membership) {
+        $membershipMap[$membership['user_id']][] = $membership;
+    }
+
+    $groupMemberCounts = [];
+    $stmtGroupCounts = $pdo->query("SELECT group_id, COUNT(*) AS total_members FROM user_groups GROUP BY group_id");
+    foreach ($stmtGroupCounts->fetchAll() as $row) {
+        $groupMemberCounts[$row['group_id']] = $row['total_members'];
+    }
 
     renderHeader(__('manage_users'));
     
@@ -2657,25 +2931,42 @@ if ($uri === BASE_PATH . '/users') {
     echo "<div class='container'>";
     echo "<div class='level'>";
     echo "<div class='level-left'><div class='level-item'><h1 class='title'>" . __('manage_users') . "</h1></div></div>";
-    echo "<div class='level-right'><div class='level-item'><a class='button is-primary' href='" . BASE_PATH . "/register'><i class='fas fa-user-plus mr-2'></i>" . __('add_user') . "</a></div></div>";
+    echo "<div class='level-right'><div class='level-item'><div class='buttons'><a class='button is-primary' href='" . BASE_PATH . "/register'><i class='fas fa-user-plus mr-2'></i>" . __('add_user') . "</a><button class='button is-link is-light' type='button' onclick='openGroupModal()'><i class='fas fa-layer-group mr-2'></i>" . __('create_group') . "</button></div></div></div>";
     echo "</div>";
     
     if (!empty($message)) echo $message;
     
     echo "<div class='box'>";
     echo "<table class='table is-striped is-fullwidth'>";
-    echo "<thead><tr><th>" . __('id_col') . "</th><th>" . __('username_col') . "</th><th>" . __('status_col') . "</th><th>" . __('action_col') . "</th></tr></thead>";
+    echo "<thead><tr><th>" . __('id_col') . "</th><th>" . __('username_col') . "</th><th>" . __('groups') . "</th><th>" . __('status_col') . "</th><th>" . __('action_col') . "</th></tr></thead>";
     echo "<tbody>";
     foreach ($users as $u) {
+        $userMemberships = $membershipMap[$u['id']] ?? [];
+        $groupNames = [];
+        $groupIds = [];
+        foreach ($userMemberships as $membership) {
+            $groupNames[] = htmlspecialchars($membership['name']);
+            $groupIds[] = (int)$membership['group_id'];
+        }
         echo "<tr>";
         echo "<td>{$u['id']}</td>";
         echo "<td>" . htmlspecialchars($u['username']) . "</td>";
+        echo "<td>";
+        if (!empty($groupNames)) {
+            foreach ($groupNames as $groupName) {
+                echo "<span class='tag is-light mr-1 mb-1'>$groupName</span>";
+            }
+        } else {
+            echo "<span class='has-text-grey'>" . __('no_groups') . "</span>";
+        }
+        echo "</td>";
         echo "<td>";
         if ($u['is_admin']) echo "<span class='tag is-primary mr-1'>" . __('role_admin') . "</span>";
         echo ($u['force_change_password'] ? "<span class='tag is-warning'>" . __('force_pass') . "</span>" : "<span class='tag is-success'>" . __('active') . "</span>");
         echo "</td>";
         echo "<td>";
         echo "<div class='buttons are-small'>";
+        echo "<button class='button is-link is-light' type='button' onclick='openMembershipModal(\"{$u['id']}\", \"" . htmlspecialchars($u['username'], ENT_QUOTES) . "\", \"" . htmlspecialchars(json_encode($groupIds), ENT_QUOTES) . "\")' title='" . __('manage_membership') . "'><i class='fas fa-users'></i></button>";
         
         // Promotion/Demotion Logic
         if ($u['id'] != $_SESSION['user_id']) { // Check ID instead of username
@@ -2694,6 +2985,30 @@ if ($uri === BASE_PATH . '/users') {
     }
     echo "</tbody></table>";
     echo "</div>";
+
+    echo "<div class='box mt-5'>";
+    echo "<h2 class='subtitle'>" . __('manage_groups') . "</h2>";
+    if (empty($groups)) {
+        echo "<p class='has-text-grey'>" . __('no_groups') . "</p>";
+    } else {
+        echo "<table class='table is-striped is-fullwidth'>";
+        echo "<thead><tr><th>" . __('group_name') . "</th><th>" . __('members_col') . "</th><th>" . __('action_col') . "</th></tr></thead><tbody>";
+        foreach ($groups as $group) {
+            $memberCount = (int)($groupMemberCounts[$group['id']] ?? 0);
+            echo "<tr>";
+            echo "<td>" . htmlspecialchars($group['name']) . "</td>";
+            echo "<td>$memberCount</td>";
+            echo "<td><form method='post' style='display:inline;' onsubmit='return confirm(\"" . __('confirm_delete_group') . "\")'>";
+            echo csrfField();
+            echo "<input type='hidden' name='action' value='delete_group'>";
+            echo "<input type='hidden' name='group_id' value='" . (int)$group['id'] . "'>";
+            echo "<button class='button is-danger is-small' type='submit'><i class='fas fa-trash'></i></button>";
+            echo "</form></td>";
+            echo "</tr>";
+        }
+        echo "</tbody></table>";
+    }
+    echo "</div>";
     
     echo "</div></section>";
 
@@ -2703,6 +3018,41 @@ if ($uri === BASE_PATH . '/users') {
     echo "<input type='hidden' name='action' id='formAction'>";
     echo "<input type='hidden' name='user_id' id='formUserId'>";
     echo "</form>";
+
+    echo "<div id='groupModal' class='modal'>";
+    echo "<div class='modal-background' onclick='closeGroupModal()'></div>";
+    echo "<div class='modal-card'>";
+    echo "<header class='modal-card-head'><p class='modal-card-title'>" . __('create_group') . "</p><button class='delete' onclick='closeGroupModal()'></button></header>";
+    echo "<section class='modal-card-body'>";
+    echo "<form method='post'>";
+    echo csrfField();
+    echo "<input type='hidden' name='action' value='create_group'>";
+    echo "<div class='field'><label class='label'>" . __('group_name') . "</label><div class='control'><input class='input' type='text' name='group_name' required></div></div>";
+    echo "<div class='field'><button class='button is-link is-fullwidth' type='submit'>" . __('create_group') . "</button></div>";
+    echo "</form>";
+    echo "</section>";
+    echo "</div></div>";
+
+    echo "<div id='membershipModal' class='modal'>";
+    echo "<div class='modal-background' onclick='closeMembershipModal()'></div>";
+    echo "<div class='modal-card'>";
+    echo "<header class='modal-card-head'><p class='modal-card-title'>" . __('manage_membership') . ": <span id='membershipUsername'></span></p><button class='delete' onclick='closeMembershipModal()'></button></header>";
+    echo "<section class='modal-card-body'>";
+    echo "<form method='post'>";
+    echo csrfField();
+    echo "<input type='hidden' name='action' value='update_groups'>";
+    echo "<input type='hidden' name='user_id' id='membershipUserId'>";
+    if (empty($groups)) {
+        echo "<p class='has-text-grey'>" . __('no_groups') . "</p>";
+    } else {
+        foreach ($groups as $group) {
+            echo "<div class='field'><label class='checkbox'><input type='checkbox' class='membership-group' name='group_ids[]' value='" . (int)$group['id'] . "'> " . htmlspecialchars($group['name']) . "</label></div>";
+        }
+    }
+    echo "<div class='field mt-4'><button class='button is-link is-fullwidth' type='submit'>" . __('save_groups') . "</button></div>";
+    echo "</form>";
+    echo "</section>";
+    echo "</div></div>";
 
     // Reset Password Modal
     echo "<div id='resetModal' class='modal'>";
@@ -2725,6 +3075,24 @@ if ($uri === BASE_PATH . '/users') {
         document.getElementById('formAction').value = action;
         document.getElementById('formUserId').value = userId;
         document.getElementById('actionForm').submit();
+    }
+    function openGroupModal() {
+        document.getElementById('groupModal').classList.add('is-active');
+    }
+    function closeGroupModal() {
+        document.getElementById('groupModal').classList.remove('is-active');
+    }
+    function openMembershipModal(id, username, groupIdsJson) {
+        document.getElementById('membershipUserId').value = id;
+        document.getElementById('membershipUsername').innerText = username;
+        const selectedIds = JSON.parse(groupIdsJson || '[]').map(String);
+        document.querySelectorAll('.membership-group').forEach((checkbox) => {
+            checkbox.checked = selectedIds.includes(checkbox.value);
+        });
+        document.getElementById('membershipModal').classList.add('is-active');
+    }
+    function closeMembershipModal() {
+        document.getElementById('membershipModal').classList.remove('is-active');
     }
     function openResetModal(id, username) {
         document.getElementById('resetUserId').value = id;
@@ -2805,5 +3173,3 @@ if (preg_match('/^' . $escapedBase . '\/([a-zA-Z0-9\-_]+)$/', $uri, $matches)) {
 $fallbackUrl = sprintf("%s/admin", defined('BASE_PATH') ? BASE_PATH : '');
 header("Location: $fallbackUrl");
 exit;
-
-
