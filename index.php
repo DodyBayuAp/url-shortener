@@ -1278,7 +1278,7 @@ if (!function_exists('jsonResponse')) {
 
 if (!function_exists('handleApiRequest')) {
 function handleApiRequest() {
-    global $pdo, $apiEnabled, $apiAllowedUserAgents, $apiAllowedIPs, $apiTokenExpiry, $apiAuthType, $apiSecret, $appTitle;
+    global $pdo, $apiEnabled, $apiAllowedUserAgents, $apiAllowedIPs, $apiTokenExpiry, $apiAuthType, $apiSecret, $appTitle, $groupsTable;
 
     // 1. Global Checks
     if (!$apiEnabled) jsonResponse(403, "API is disabled.");
