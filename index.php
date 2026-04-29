@@ -716,6 +716,7 @@ $options = [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
 ];
+$groupsTable = $dbType === 'mysql' ? '`groups`' : 'groups';
 
 try {
     $pdo = new PDO($dsn, $user ?? null, $pass ?? null, $options);
@@ -762,7 +763,7 @@ try {
     } catch (Exception $e) {}
 
     if ($dbType === 'mysql') {
-        $pdo->exec("CREATE TABLE IF NOT EXISTS groups (
+        $pdo->exec("CREATE TABLE IF NOT EXISTS $groupsTable (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(100) NOT NULL UNIQUE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -775,10 +776,10 @@ try {
             INDEX idx_user_groups_user_id (user_id),
             INDEX idx_user_groups_group_id (group_id),
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
-            FOREIGN KEY(group_id) REFERENCES groups(id) ON DELETE CASCADE
+            FOREIGN KEY(group_id) REFERENCES $groupsTable(id) ON DELETE CASCADE
         );");
     } elseif ($dbType === 'pgsql') {
-        $pdo->exec("CREATE TABLE IF NOT EXISTS groups (
+        $pdo->exec("CREATE TABLE IF NOT EXISTS $groupsTable (
             id SERIAL PRIMARY KEY,
             name VARCHAR(100) NOT NULL UNIQUE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -789,14 +790,14 @@ try {
             group_id INTEGER NOT NULL,
             UNIQUE (user_id, group_id),
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
-            FOREIGN KEY(group_id) REFERENCES groups(id) ON DELETE CASCADE
+            FOREIGN KEY(group_id) REFERENCES $groupsTable(id) ON DELETE CASCADE
         );");
         try {
             $pdo->exec("CREATE INDEX IF NOT EXISTS idx_user_groups_user_id ON user_groups(user_id)");
             $pdo->exec("CREATE INDEX IF NOT EXISTS idx_user_groups_group_id ON user_groups(group_id)");
         } catch (Exception $e) {}
     } else {
-        $pdo->exec("CREATE TABLE IF NOT EXISTS groups (
+        $pdo->exec("CREATE TABLE IF NOT EXISTS $groupsTable (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name VARCHAR(100) NOT NULL UNIQUE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -807,7 +808,7 @@ try {
             group_id INTEGER NOT NULL,
             UNIQUE (user_id, group_id),
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
-            FOREIGN KEY(group_id) REFERENCES groups(id) ON DELETE CASCADE
+            FOREIGN KEY(group_id) REFERENCES $groupsTable(id) ON DELETE CASCADE
         );");
         try {
             $pdo->exec("CREATE INDEX IF NOT EXISTS idx_user_groups_user_id ON user_groups(user_id)");
@@ -1091,19 +1092,19 @@ function getUserGroupIds($userId) {
 
 if (!function_exists('getAllGroups')) {
 function getAllGroups() {
-    global $pdo;
-    $stmt = $pdo->query("SELECT id, name FROM groups ORDER BY name ASC");
+    global $pdo, $groupsTable;
+    $stmt = $pdo->query("SELECT id, name FROM $groupsTable ORDER BY name ASC");
     return $stmt->fetchAll();
 }
 }
 
 if (!function_exists('getAssignableGroups')) {
 function getAssignableGroups($userId, $isAdmin) {
-    global $pdo;
+    global $pdo, $groupsTable;
     if ($isAdmin) {
         return getAllGroups();
     }
-    $stmt = $pdo->prepare("SELECT g.id, g.name FROM groups g INNER JOIN user_groups ug ON ug.group_id = g.id WHERE ug.user_id = ? ORDER BY g.name ASC");
+    $stmt = $pdo->prepare("SELECT g.id, g.name FROM $groupsTable g INNER JOIN user_groups ug ON ug.group_id = g.id WHERE ug.user_id = ? ORDER BY g.name ASC");
     $stmt->execute([$userId]);
     return $stmt->fetchAll();
 }
@@ -1149,11 +1150,11 @@ function buildAccessibleUrlCondition($userId, $isAdmin, &$params, $tableAlias = 
 
 if (!function_exists('findAccessibleUrlById')) {
 function findAccessibleUrlById($urlId, $userId, $isAdmin) {
-    global $pdo;
+    global $pdo, $groupsTable;
     $params = [];
     $condition = buildAccessibleUrlCondition($userId, $isAdmin, $params, 'u');
     array_unshift($params, $urlId);
-    $sql = "SELECT u.*, g.name AS group_name FROM urls u LEFT JOIN groups g ON g.id = u.group_id WHERE u.id = ? AND $condition LIMIT 1";
+    $sql = "SELECT u.*, g.name AS group_name FROM urls u LEFT JOIN $groupsTable g ON g.id = u.group_id WHERE u.id = ? AND $condition LIMIT 1";
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     return $stmt->fetch();
@@ -1663,7 +1664,7 @@ function handleApiRequest() {
     if ($path === '/api/urls' && $method === 'GET') {
         $params = [];
         $condition = buildAccessibleUrlCondition($user['id'], !empty($user['is_admin']), $params, 'urls');
-        $stmt = $pdo->prepare("SELECT urls.id, urls.long_url, urls.short_code, urls.created_at, urls.group_id, g.name AS group_name, (SELECT COUNT(*) FROM visits WHERE url_id = urls.id) as hits FROM urls LEFT JOIN groups g ON g.id = urls.group_id WHERE $condition ORDER BY urls.created_at DESC LIMIT 100");
+        $stmt = $pdo->prepare("SELECT urls.id, urls.long_url, urls.short_code, urls.created_at, urls.group_id, g.name AS group_name, (SELECT COUNT(*) FROM visits WHERE url_id = urls.id) as hits FROM urls LEFT JOIN $groupsTable g ON g.id = urls.group_id WHERE $condition ORDER BY urls.created_at DESC LIMIT 100");
         $stmt->execute($params);
         jsonResponse(200, "OK", ['data' => $stmt->fetchAll()]);
     }
@@ -2588,7 +2589,7 @@ if ($uri === BASE_PATH . '/admin') {
             (SELECT COUNT(*) FROM visits WHERE visits.url_id = urls.id) as total_clicks,
             (SELECT COUNT(DISTINCT ip_address) FROM visits WHERE visits.url_id = urls.id) as unique_clicks
             FROM urls
-            LEFT JOIN groups g ON g.id = urls.group_id
+            LEFT JOIN $groupsTable g ON g.id = urls.group_id
             WHERE $accessCondition";
     
     if (!empty($search)) {
@@ -2843,12 +2844,12 @@ if ($uri === BASE_PATH . '/users') {
             if ($groupName === '') {
                 $message = "<div class='notification is-warning'>" . __('group_name_required') . "</div>";
             } else {
-                $stmt = $pdo->prepare("SELECT COUNT(*) FROM groups WHERE name = ?");
+                $stmt = $pdo->prepare("SELECT COUNT(*) FROM $groupsTable WHERE name = ?");
                 $stmt->execute([$groupName]);
                 if ($stmt->fetchColumn() > 0) {
                     $message = "<div class='notification is-warning'>" . __('msg_group_exists') . "</div>";
                 } else {
-                    $stmt = $pdo->prepare("INSERT INTO groups (name) VALUES (?)");
+                    $stmt = $pdo->prepare("INSERT INTO $groupsTable (name) VALUES (?)");
                     $stmt->execute([$groupName]);
                     $message = "<div class='notification is-success'>" . __('msg_group_created') . "</div>";
                 }
@@ -2858,13 +2859,13 @@ if ($uri === BASE_PATH . '/users') {
             if ($groupId > 0) {
                 $pdo->prepare("UPDATE urls SET group_id = NULL WHERE group_id = ?")->execute([$groupId]);
                 $pdo->prepare("DELETE FROM user_groups WHERE group_id = ?")->execute([$groupId]);
-                $pdo->prepare("DELETE FROM groups WHERE id = ?")->execute([$groupId]);
+                $pdo->prepare("DELETE FROM $groupsTable WHERE id = ?")->execute([$groupId]);
                 $message = "<div class='notification is-success'>" . __('msg_group_deleted') . "</div>";
             }
         } elseif ($action === 'update_groups' && !empty($targetId)) {
             $groupIds = $_POST['group_ids'] ?? [];
             $groupIds = array_values(array_unique(array_filter(array_map('intval', $groupIds))));
-            $validGroupIds = array_map('intval', $pdo->query("SELECT id FROM groups")->fetchAll(PDO::FETCH_COLUMN));
+            $validGroupIds = array_map('intval', $pdo->query("SELECT id FROM $groupsTable")->fetchAll(PDO::FETCH_COLUMN));
             $groupIds = array_values(array_intersect($groupIds, $validGroupIds));
             $pdo->prepare("DELETE FROM user_groups WHERE user_id = ?")->execute([$targetId]);
             if (!empty($groupIds)) {
@@ -2921,7 +2922,7 @@ if ($uri === BASE_PATH . '/users') {
     $groups = getAllGroups();
 
     $membershipMap = [];
-    $stmtMemberships = $pdo->query("SELECT ug.user_id, ug.group_id, g.name FROM user_groups ug INNER JOIN groups g ON g.id = ug.group_id ORDER BY g.name ASC");
+    $stmtMemberships = $pdo->query("SELECT ug.user_id, ug.group_id, g.name FROM user_groups ug INNER JOIN $groupsTable g ON g.id = ug.group_id ORDER BY g.name ASC");
     foreach ($stmtMemberships->fetchAll() as $membership) {
         $membershipMap[$membership['user_id']][] = $membership;
     }
