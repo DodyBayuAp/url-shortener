@@ -1360,6 +1360,8 @@ function handleApiRequest() {
                                 "id" => ["type" => "integer"],
                                 "long_url" => ["type" => "string"],
                                 "short_code" => ["type" => "string"],
+                                "group_id" => ["type" => "integer", "nullable" => true, "example" => 3],
+                                "group_name" => ["type" => "string", "nullable" => true, "example" => "marketing"],
                                 "created_at" => ["type" => "string"],
                                 "hits" => ["type" => "integer"]
                             ]
@@ -1398,9 +1400,11 @@ function handleApiRequest() {
                         "post" => [
                             "summary" => "Create short URL",
                             "tags" => ["URLs"],
+                            "description" => "Creates a private URL by default. Provide group_id to assign the URL to one accessible group. Non-admin users may only assign groups they belong to.",
                             "parameters" => [
                                 ["in" => "query", "name" => "longurl", "required" => true, "schema" => ["type" => "string"], "example" => "https://google.com"],
-                                ["in" => "query", "name" => "unique", "schema" => ["type" => "string"], "example" => "mycode"]
+                                ["in" => "query", "name" => "unique", "schema" => ["type" => "string"], "example" => "mycode"],
+                                ["in" => "query", "name" => "group_id", "schema" => ["type" => "integer", "nullable" => true], "description" => "Optional group assignment. Omit for a private URL."]
                             ],
                             "responses" => [
                                 "200" => ["description" => "Short URL created (returns plain text URL)"]
@@ -1409,8 +1413,9 @@ function handleApiRequest() {
                     ],
                     "/api/urls" => [
                         "get" => [
-                            "summary" => "List user's URLs",
+                            "summary" => "List accessible URLs",
                             "tags" => ["URLs"],
+                            "description" => "Returns private URLs owned by the authenticated user plus URLs shared with any group they belong to. Admins can see all URLs.",
                             "responses" => [
                                 "200" => [
                                     "description" => "List of URLs",
@@ -1437,6 +1442,7 @@ function handleApiRequest() {
                         "get" => [
                             "summary" => "Get URL statistics",
                             "tags" => ["Statistics"],
+                            "description" => "Returns stats for a URL the authenticated user can access directly or through group membership.",
                             "parameters" => [
                                 ["in" => "query", "name" => "id", "required" => true, "schema" => ["type" => "integer"], "description" => "URL ID"]
                             ],
@@ -1496,6 +1502,7 @@ function handleApiRequest() {
                         "post" => [
                             "summary" => "Update URL",
                             "tags" => ["URLs"],
+                            "description" => "Updates a URL the authenticated user can access. Set group_id to share it with one group or null/empty to keep it private.",
                             "requestBody" => [
                                 "required" => true,
                                 "content" => [
@@ -1506,7 +1513,8 @@ function handleApiRequest() {
                                             "properties" => [
                                                 "id" => ["type" => "integer"],
                                                 "long_url" => ["type" => "string"],
-                                                "short_code" => ["type" => "string"]
+                                                "short_code" => ["type" => "string"],
+                                                "group_id" => ["type" => "integer", "nullable" => true]
                                             ]
                                         ]
                                     ]
@@ -1522,6 +1530,7 @@ function handleApiRequest() {
                         "post" => [
                             "summary" => "Delete URL",
                             "tags" => ["URLs"],
+                            "description" => "Deletes a URL the authenticated user can access directly or through group membership.",
                             "requestBody" => [
                                 "required" => true,
                                 "content" => [
