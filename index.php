@@ -195,6 +195,7 @@ function getTranslations() {
             'example_token_url' => 'Usage URL (Dynamic Token)',
             'example_session_url' => 'Usage URL (Active Session)',
             'session_url_help' => 'This link only works while you are logged in this browser.',
+            'save_pass' => 'Save Password',
             'manage_users' => 'Manage Users',
             'create_url' => 'Create URL',
             'search_ph' => 'Search URL...',
@@ -321,6 +322,7 @@ function getTranslations() {
             'example_token_url' => 'URL Siap Pakai (Token Dinamis)',
             'example_session_url' => 'URL Siap Pakai (Sesi Aktif)',
             'session_url_help' => 'Link ini hanya berfungsi selama Anda login di browser ini.',
+            'save_pass' => 'Simpan Password',
             'manage_users' => 'Kelola Pengguna',
             'create_url' => 'Buat URL',
             'search_ph' => 'Cari URL...',
@@ -2891,4 +2893,3 @@ if (preg_match('/^' . $escapedBase . '\/([a-zA-Z0-9\-_]+)$/', $uri, $matches)) {
 $fallbackUrl = sprintf("%s/admin", defined('BASE_PATH') ? BASE_PATH : '');
 header("Location: $fallbackUrl");
 exit;
-
