@@ -876,6 +876,11 @@ try {
     try {
         $pdo->exec("ALTER TABLE urls ADD COLUMN group_id INTEGER DEFAULT NULL");
     } catch (Exception $e) {}
+    if ($dbType === 'mysql') {
+        try {
+            $pdo->exec("CREATE INDEX idx_group_id ON urls(group_id)");
+        } catch (Exception $e) {}
+    }
 
     // Buat tabel visits (Statistik) dengan optimasi
     if ($dbType === 'mysql') {
