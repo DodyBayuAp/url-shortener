@@ -21,7 +21,7 @@ The application is built as a **Single File Application (`index.php`)**. This de
 
 ## 🗄 Database Schema
 
-The application uses four main tables with automatic indexing for optimal performance.
+The application uses six main tables with automatic indexing for optimal performance.
 
 ### 1. `users`
 Stores administrator and user credentials.
@@ -44,11 +44,33 @@ Stores the shortened links with indexes for fast lookups.
 | `long_url` | TEXT | The original destination URL |
 | `short_code` | VARCHAR(50) | The unique slug (a-z, 0-9, -, _) (Indexed) |
 | `user_id` | INT | ID of the user who created the link (Indexed) |
+| `group_id` | INT | Optional group assignment for shared access (Indexed) |
 | `created_at` | TIMESTAMP | Creation time |
 
-**Indexes**: `idx_user_id`, `idx_short_code`
+**Indexes**: `idx_user_id`, `idx_group_id`, `idx_short_code`
 
-### 3. `visits`
+### 3. `groups`
+Stores named groups that can be assigned to users and URLs.
+
+| Column | Type | Description |
+| :--- | :--- | :--- |
+| `id` | INT/SERIAL (PK) | Unique Group ID |
+| `name` | VARCHAR(100) | Group name (Unique) |
+| `created_at` | TIMESTAMP | Creation time |
+
+### 4. `user_groups`
+Join table mapping users to groups.
+
+| Column | Type | Description |
+| :--- | :--- | :--- |
+| `id` | INT/SERIAL (PK) | Unique Membership ID |
+| `user_id` | INT (FK) | Reference to `users.id` |
+| `group_id` | INT (FK) | Reference to `groups.id` |
+
+**Indexes**: `idx_user_groups_user_id`, `idx_user_groups_group_id`
+**Constraint**: UNIQUE (user_id, group_id)
+
+### 5. `visits`
 Stores analytics data for every click with performance indexes.
 
 | Column | Type | Description |
@@ -64,7 +86,7 @@ Stores analytics data for every click with performance indexes.
 
 **Indexes**: `idx_url_id`, `idx_created_at`, `idx_ip_address`, `idx_url_date` (composite)
 
-### 4. `daily_stats` (Optional)
+### 6. `daily_stats` (Optional)
 Summary table for fast statistics queries (created when `$enableDailySummary = true`).
 
 | Column | Type | Description |
@@ -79,6 +101,14 @@ Summary table for fast statistics queries (created when `$enableDailySummary = t
 
 **Indexes**: `idx_stat_date`, `idx_url_id`
 **Constraint**: UNIQUE (url_id, stat_date)
+
+### Group Access Model
+
+- A URL with `group_id = NULL` is private and only accessible to its owner.
+- A URL with a `group_id` is shared with that one group.
+- Any user in that group has full access to view, edit, delete, and inspect stats for the URL.
+- Admin users can access all URLs regardless of ownership or group membership.
+- Group membership is managed through the **Manage Users** page.
 
 ## ⚙️ Configuration Options
 
@@ -172,11 +202,22 @@ The easiest way to explore and test the API is using the built-in Swagger UI. No
 
 ### Endpoints
 - `POST /api/login`: Authenticate and receive a token (JWT/PASETO).
-- `POST /api/shorten`: Create a short URL.
-- `GET /api/urls`: List your URLs.
-- `GET /api/stats`:Get statistics for a specific URL.
-- `POST /api/update`: Update a short URL.
-- `POST /api/delete`: Delete a short URL.
+- `POST /api/shorten`: Create a short URL. Supports optional `group_id`.
+- `GET /api/urls`: List URLs accessible to the authenticated user.
+- `GET /api/stats`: Get statistics for a specific accessible URL.
+- `POST /api/update`: Update an accessible short URL, including optional `group_id`.
+- `POST /api/delete`: Delete an accessible short URL.
+
+### Group-Aware API Behavior
+
+- `POST /api/shorten` creates a private URL by default.
+- Provide `group_id` to assign the URL to a single shared group.
+- Non-admin users may only assign groups they belong to.
+- `GET /api/urls` returns:
+  - private URLs owned by the authenticated user
+  - URLs shared with groups the user belongs to
+  - all URLs for admin users
+- `GET /api/stats`, `POST /api/update`, and `POST /api/delete` all respect the same access rules.
 
 ### Authentication Methods
 You can configure the authentication method in the **API Manager** (`/api`) dashboard.

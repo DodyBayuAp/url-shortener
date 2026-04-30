@@ -70,6 +70,16 @@
                     "short_code": {
                         "type": "string"
                     },
+                    "group_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "example": 3
+                    },
+                    "group_name": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "marketing"
+                    },
                     "created_at": {
                         "type": "string"
                     },
@@ -126,6 +136,7 @@
                 "tags": [
                     "URLs"
                 ],
+                "description": "Creates a private URL by default. Provide group_id to assign the URL to one accessible group. Non-admin users may only assign groups they belong to.",
                 "parameters": [
                     {
                         "in": "query",
@@ -143,6 +154,15 @@
                             "type": "string"
                         },
                         "example": "mycode"
+                    },
+                    {
+                        "in": "query",
+                        "name": "group_id",
+                        "schema": {
+                            "type": "integer",
+                            "nullable": true
+                        },
+                        "description": "Optional group assignment. Omit for a private URL."
                     }
                 ],
                 "responses": {
@@ -154,10 +174,11 @@
         },
         "/api/urls": {
             "get": {
-                "summary": "List user's URLs",
+                "summary": "List accessible URLs",
                 "tags": [
                     "URLs"
                 ],
+                "description": "Returns private URLs owned by the authenticated user plus URLs shared with any group they belong to. Admins can see all URLs.",
                 "responses": {
                     "200": {
                         "description": "List of URLs",
@@ -192,6 +213,7 @@
                 "tags": [
                     "Statistics"
                 ],
+                "description": "Returns stats for a URL the authenticated user can access directly or through group membership.",
                 "parameters": [
                     {
                         "in": "query",
@@ -287,6 +309,7 @@
                 "tags": [
                     "URLs"
                 ],
+                "description": "Updates a URL the authenticated user can access. Set group_id to share it with one group or null/empty to keep it private.",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -298,19 +321,23 @@
                                     "long_url",
                                     "short_code"
                                 ],
-                                "properties": {
-                                    "id": {
-                                        "type": "integer"
-                                    },
-                                    "long_url": {
-                                        "type": "string"
-                                    },
-                                    "short_code": {
-                                        "type": "string"
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "long_url": {
+                                            "type": "string"
+                                        },
+                                        "short_code": {
+                                            "type": "string"
+                                        },
+                                        "group_id": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        }
                                     }
                                 }
                             }
-                        }
                     }
                 },
                 "responses": {
@@ -329,6 +356,7 @@
                 "tags": [
                     "URLs"
                 ],
+                "description": "Deletes a URL the authenticated user can access directly or through group membership.",
                 "requestBody": {
                     "required": true,
                     "content": {
