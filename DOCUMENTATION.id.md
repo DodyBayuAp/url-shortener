@@ -11,7 +11,7 @@ Aplikasi ini dibangun sebagai **Single File Application (`index.php`)**. Pilihan
 *   **Frontend**: HTML5, CSS3 (Bulma Framework), JavaScript (Chart.js untuk analitik, QRCode.js).
     *   **Theming**: CSS Variables kustom dengan 5 tema bawaan (Light, Dark, Midnight, Forest, Ocean).
 *   **Backend**: Native PHP (Tanpa dependensi framework eksternal).
-*   **Database**: PDO Abstraction Layer yang mendukung MySQL, PostgreSQL, dan SQLite.
+*   **Database**: PDO Abstraction Layer yang mendukung MySQL, PostgreSQL, SQLite, dan MSSQL.
 
 ### Alur Sistem
 1.  **Inisialisasi**: Menyiapkan koneksi database dan membuat tabel jika belum ada.
@@ -85,12 +85,12 @@ Tabel ringkasan untuk query statistik cepat (dibuat saat `$enableDailySummary = 
 ### Pengaturan Database
 
 ```php
-$dbType = 'sqlite';  // Opsi: 'sqlite', 'mysql', 'pgsql'
+$dbType = 'sqlite';  // Opsi: 'sqlite', 'mysql', 'pgsql', 'mssql'
 $dbHost = 'localhost';
 $dbName = 'url_shortener';
 $dbUser = 'root';
 $dbPass = '';
-$dbPort = '';  // Opsional: 3306 untuk MySQL, 5432 untuk PostgreSQL
+$dbPort = '';  // Opsional: 3306 untuk MySQL, 5432 untuk PostgreSQL, 1433 untuk MSSQL
 ```
 
 ### Pengaturan API
@@ -233,7 +233,7 @@ Di bagian atas file `index.php`, terdapat blok konfigurasi:
 ```php
 // --- CONFIGURATION START ---
 $configured = true;
-$dbType = 'sqlite'; // 'sqlite', 'mysql', atau 'pgsql'
+$dbType = 'sqlite'; // 'sqlite', 'mysql', 'pgsql', atau 'mssql'
 ...
 // Customize App Appearance
 $appTitle = 'Direktorat SMP - URL Shortener';
@@ -272,7 +272,7 @@ Ikuti langkah "Mereset Konfigurasi" di atas, lalu pilih tipe database baru di Wi
 ### Untuk Situs Volume Tinggi (>100K kunjungan)
 1.  Aktifkan `$enableDailySummary = true` untuk menggunakan tabel ringkasan
 2.  Set `$dataRetentionDays = 365` untuk membatasi pertumbuhan data
-3.  Gunakan MySQL atau PostgreSQL daripada SQLite
+3.  Gunakan MySQL, PostgreSQL, atau MSSQL daripada SQLite
 
 ### Untuk Situs Volume Sangat Tinggi (>1M kunjungan)
 1.  Aktifkan `$autoArchiveOldData = true`

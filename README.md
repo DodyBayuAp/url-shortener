@@ -4,7 +4,7 @@
 
 ![PHP Version](https://img.shields.io/badge/PHP-%3E%3D7.4-777BB4?style=flat-square&logo=php)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
-![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20PostgreSQL%20%7C%20SQLite-blue?style=flat-square)
+![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20PostgreSQL%20%7C%20SQLite%20%7C%20MSSQL-blue?style=flat-square)
 ![Single File](https://img.shields.io/badge/Single%20File-Yes-orange?style=flat-square)
 ![Stars](https://img.shields.io/github/stars/DodyBayuAp/url-shortener?style=flat-square)
 
@@ -63,6 +63,7 @@ Designed for simplicity, ease of deployment, and robust functionality without th
 - **SQLite**: Zero configuration, perfect for small to medium sites
 - **MySQL**: Robust production-ready option
 - **PostgreSQL**: Enterprise-grade performance
+- **SQL Server (MSSQL)**: Full support for Microsoft SQL Server 2008 R2+
 - Auto-creates indexes for optimal query performance
 
 ### 🔌 **API & Integration**
@@ -106,7 +107,7 @@ Designed for simplicity, ease of deployment, and robust functionality without th
 |---------|-------------|--------|------|--------|
 | **Single File** | ✅ | ❌ | ❌ | ❌ |
 | **Zero Config (SQLite)** | ✅ | ❌ | ❌ | ✅ |
-| **Multi-Database** | ✅ (3 types) | ✅ (MySQL only) | ✅ (MySQL only) | ✅ (Multiple) |
+| **Multi-Database** | ✅ (4 types) | ✅ (MySQL only) | ✅ (MySQL only) | ✅ (Multiple) |
 | **Built-in Analytics** | ✅ Advanced | ✅ Basic | ✅ Basic | ✅ Advanced |
 | **QR Codes** | ✅ | ❌ | ❌ | ✅ |
 | **API Auth (JWT/PASETO)** | ✅ | ❌ | ❌ | 🟡 (JWT Only) |
@@ -142,7 +143,7 @@ Designed for simplicity, ease of deployment, and robust functionality without th
 *   PHP 7.4 or higher
 *   PDO Extension (usually included)
 *   Web Server (Apache/Nginx) with URL rewriting *(optional but recommended)*
-*   Database: MySQL 5.7+, PostgreSQL 9.5+, or SQLite 3.x
+*   Database: MySQL 5.7+, PostgreSQL 9.5+, SQLite 3.x, or SQL Server (MSSQL) 2008 R2+
 
 ### Quick Start (3 Steps)
 
@@ -162,7 +163,7 @@ http://localhost/url-shortener/
 ```
 
 The **Setup Wizard** will guide you through:
-- **Choose Database**: SQLite (instant), MySQL, or PostgreSQL
+- **Choose Database**: SQLite (instant), MySQL, PostgreSQL, or SQL Server (MSSQL)
 - **Configure**: Enter credentials if using MySQL/PostgreSQL
 - **Install**: Click "Save & Install" - done!
 

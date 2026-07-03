@@ -1,7 +1,7 @@
 <?php
 // --- CONFIGURATION START ---
 $configured = true;
-$dbType = 'sqlite'; // Database type: 'sqlite', 'mysql', or 'pgsql'
+$dbType = 'sqlite'; // Database type: 'sqlite', 'mysql', 'pgsql', or 'mssql'
 $dbHost = 'localhost';
 $dbName = 'url_shortener';
 $dbUser = 'root';
@@ -120,6 +120,7 @@ function getTranslations() {
             'db_type' => 'Database Type',
             'sqlite_opt' => 'SQLite (No Setup)',
             'mysql_opt' => 'MySQL / MariaDB',
+            'mssql_opt' => 'SQL Server (MSSQL)',
             'db_host' => 'Database Host',
             'db_name' => 'Database Name',
             'db_user' => 'Database User',
@@ -203,6 +204,7 @@ function getTranslations() {
             'db_type' => 'Tipe Database',
             'sqlite_opt' => 'SQLite (Tanpa Setup)',
             'mysql_opt' => 'MySQL / MariaDB',
+            'mssql_opt' => 'SQL Server (MSSQL)',
             'db_host' => 'Host Database',
             'db_name' => 'Nama Database',
             'db_user' => 'User Database',
@@ -524,6 +526,17 @@ if (!$configured) {
                         throw $e;
                     }
                 }
+            } elseif ($type === 'mssql') {
+                $portStr = $port ?: '1433';
+                $dsn = "sqlsrv:Server=$host,$portStr;Database=$name;TrustServerCertificate=true";
+                try {
+                    $pdoTest = new PDO($dsn, $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+                } catch (PDOException $e) {
+                    $dsnNoDb = "sqlsrv:Server=$host,$portStr;TrustServerCertificate=true";
+                    $pdoTest = new PDO($dsnNoDb, $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+                    $pdoTest->exec("CREATE DATABASE [$name]");
+                    $pdoTest = new PDO($dsn, $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+                }
             } else {
                 // SQLite
                 $dbFile = __DIR__ . '/url_shortener.sqlite';
@@ -593,7 +606,7 @@ if (!$configured) {
     echo "<form method='post'>";
     echo "<div class='field'><label class='label'>" . __('db_type') . "</label><div class='control'>";
     echo "<div class='select is-fullwidth'><select name='db_type' id='dbType' onchange='toggleFields()'>";
-    echo "<option value='sqlite'>" . __('sqlite_opt') . "</option><option value='mysql'>" . __('mysql_opt') . "</option><option value='pgsql'>PostgreSQL</option>";
+    echo "<option value='sqlite'>" . __('sqlite_opt') . "</option><option value='mysql'>" . __('mysql_opt') . "</option><option value='pgsql'>PostgreSQL</option><option value='mssql'>" . __('mssql_opt') . "</option>";
     echo "</select></div></div></div>";
 
     echo "<div id='mysqlFields' style='display:none;'>";
@@ -620,7 +633,7 @@ if (!$configured) {
     echo "<script>
     function toggleFields() {
         var type = document.getElementById('dbType').value;
-        document.getElementById('mysqlFields').style.display = (type === 'mysql' || type === 'pgsql') ? 'block' : 'none';
+        document.getElementById('mysqlFields').style.display = (type === 'mysql' || type === 'pgsql' || type === 'mssql') ? 'block' : 'none';
     }
     </script>";
     
@@ -659,6 +672,11 @@ if ($dbType === 'mysql') {
     $dsn = "pgsql:host=$dbHost;port=$port;dbname=$dbName";
     $user = $dbUser;
     $pass = $dbPass;
+} elseif ($dbType === 'mssql') {
+    $port = $dbPort ?: '1433';
+    $dsn = "sqlsrv:Server=$dbHost,$port;Database=$dbName;TrustServerCertificate=true";
+    $user = $dbUser;
+    $pass = $dbPass;
 } elseif ($dbType === 'sqlite') {
     $dbFile = __DIR__ . '/url_shortener.sqlite';
     $dsn = "sqlite:$dbFile";
@@ -690,6 +708,15 @@ try {
             password TEXT NOT NULL,
             is_admin INTEGER DEFAULT 0,
             force_change_password INTEGER DEFAULT 0
+        );");
+    } elseif ($dbType === 'mssql') {
+        $pdo->exec("IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='users' AND xtype='U')
+        CREATE TABLE users (
+            id INT IDENTITY(1,1) PRIMARY KEY,
+            username VARCHAR(50) NOT NULL UNIQUE,
+            password VARCHAR(MAX) NOT NULL,
+            is_admin INT DEFAULT 0,
+            force_change_password INT DEFAULT 0
         );");
     } else {
         $pdo->exec("CREATE TABLE IF NOT EXISTS users (
@@ -746,6 +773,19 @@ try {
         try {
             $pdo->exec("CREATE INDEX IF NOT EXISTS idx_urls_user_id ON urls(user_id)");
             $pdo->exec("CREATE INDEX IF NOT EXISTS idx_urls_short_code ON urls(short_code)");
+        } catch (Exception $e) {}
+    } elseif ($dbType === 'mssql') {
+        $pdo->exec("IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='urls' AND xtype='U')
+        CREATE TABLE urls (
+            id INT IDENTITY(1,1) PRIMARY KEY,
+            long_url VARCHAR(MAX) NOT NULL,
+            short_code VARCHAR(50) NOT NULL UNIQUE,
+            created_at DATETIME DEFAULT GETDATE(),
+            user_id INT DEFAULT 1
+        );");
+        try {
+            $pdo->exec("CREATE INDEX idx_urls_user_id ON urls(user_id)");
+            $pdo->exec("CREATE INDEX idx_urls_short_code ON urls(short_code)");
         } catch (Exception $e) {}
     } else {
         $pdo->exec("CREATE TABLE IF NOT EXISTS urls (
@@ -805,6 +845,27 @@ try {
                 $pdo->exec("CREATE INDEX IF NOT EXISTS idx_visits_url_date ON visits(url_id, created_at)");
             } catch (Exception $e) {}
         }
+    } elseif ($dbType === 'mssql') {
+        $pdo->exec("IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='visits' AND xtype='U')
+        CREATE TABLE visits (
+            id INT IDENTITY(1,1) PRIMARY KEY,
+            url_id INT,
+            ip_address VARCHAR(45),
+            country VARCHAR(100),
+            city VARCHAR(100),
+            user_agent VARCHAR(MAX),
+            referrer VARCHAR(MAX),
+            created_at DATETIME DEFAULT GETDATE(),
+            FOREIGN KEY(url_id) REFERENCES urls(id) ON DELETE CASCADE
+        );");
+        if ($enableIndexes) {
+            try {
+                $pdo->exec("CREATE INDEX idx_visits_url_id ON visits(url_id)");
+                $pdo->exec("CREATE INDEX idx_visits_created_at ON visits(created_at)");
+                $pdo->exec("CREATE INDEX idx_visits_ip_address ON visits(ip_address)");
+                $pdo->exec("CREATE INDEX idx_visits_url_date ON visits(url_id, created_at)");
+            } catch (Exception $e) {}
+        }
     } else {
         $pdo->exec("CREATE TABLE IF NOT EXISTS visits (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -860,6 +921,23 @@ try {
                 $pdo->exec("CREATE INDEX IF NOT EXISTS idx_daily_stats_date ON daily_stats(stat_date)");
                 $pdo->exec("CREATE INDEX IF NOT EXISTS idx_daily_stats_url ON daily_stats(url_id)");
             } catch (Exception $e) {}
+        } elseif ($dbType === 'mssql') {
+            $pdo->exec("IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='daily_stats' AND xtype='U')
+            CREATE TABLE daily_stats (
+                id INT IDENTITY(1,1) PRIMARY KEY,
+                url_id INT,
+                stat_date DATE,
+                total_clicks INT DEFAULT 0,
+                unique_visitors INT DEFAULT 0,
+                created_at DATETIME DEFAULT GETDATE(),
+                updated_at DATETIME DEFAULT GETDATE(),
+                CONSTRAINT unique_url_date UNIQUE(url_id, stat_date),
+                FOREIGN KEY(url_id) REFERENCES urls(id) ON DELETE CASCADE
+            );");
+            try {
+                $pdo->exec("CREATE INDEX idx_daily_stats_date ON daily_stats(stat_date)");
+                $pdo->exec("CREATE INDEX idx_daily_stats_url ON daily_stats(url_id)");
+            } catch (Exception $e) {}
         } else {
             $pdo->exec("CREATE TABLE IF NOT EXISTS daily_stats (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -885,6 +963,8 @@ try {
                 $pdo->exec("DELETE FROM visits WHERE created_at < DATE_SUB(NOW(), INTERVAL $dataRetentionDays DAY)");
             } elseif ($dbType === 'pgsql') {
                 $pdo->exec("DELETE FROM visits WHERE created_at < NOW() - INTERVAL '$dataRetentionDays days'");
+            } elseif ($dbType === 'mssql') {
+                $pdo->exec("DELETE FROM visits WHERE created_at < DATEADD(day, -$dataRetentionDays, GETDATE())");
             } else {
                 $pdo->exec("DELETE FROM visits WHERE created_at < datetime('now', '-$dataRetentionDays days')");
             }

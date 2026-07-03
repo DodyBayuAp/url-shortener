@@ -11,7 +11,7 @@ The application is built as a **Single File Application (`index.php`)**. This de
 *   **Frontend**: HTML5, CSS3 (Bulma Framework), JavaScript (Chart.js for analytics, QRCode.js).
     *   **Theming**: Custom CSS Variables with 5 built-in themes (Light, Dark, Midnight, Forest, Ocean).
 *   **Backend**: Native PHP (No external framework dependencies).
-*   **Database**: PDO Abstraction Layer supporting MySQL, PostgreSQL, and SQLite.
+*   **Database**: PDO Abstraction Layer supporting MySQL, PostgreSQL, SQLite, and MSSQL.
 
 ### System Flow
 1.  **Initialization**: Sets up database connection and creates tables if they don't exist.
@@ -85,12 +85,12 @@ Summary table for fast statistics queries (created when `$enableDailySummary = t
 ### Database Settings
 
 ```php
-$dbType = 'sqlite';  // Options: 'sqlite', 'mysql', 'pgsql'
+$dbType = 'sqlite';  // Options: 'sqlite', 'mysql', 'pgsql', 'mssql'
 $dbHost = 'localhost';
 $dbName = 'url_shortener';
 $dbUser = 'root';
 $dbPass = '';
-$dbPort = '';  // Optional: 3306 for MySQL, 5432 for PostgreSQL
+$dbPort = '';  // Optional: 3306 for MySQL, 5432 for PostgreSQL, 1433 for MSSQL
 ```
 
 ### API Settings
@@ -233,7 +233,7 @@ At the top of `index.php`, you'll find the configuration block:
 ```php
 // --- CONFIGURATION START ---
 $configured = true;
-$dbType = 'sqlite'; // 'sqlite', 'mysql', or 'pgsql'
+$dbType = 'sqlite'; // 'sqlite', 'mysql', 'pgsql', or 'mssql'
 ...
 // Customize App Appearance
 $appTitle = 'URL Shortener';
@@ -272,7 +272,7 @@ Follow the "Resetting Configuration" steps above, then choose your new database 
 ### For High-Volume Sites (>100K visits)
 1.  Enable `$enableDailySummary = true` to use summary tables
 2.  Set `$dataRetentionDays = 365` to limit data growth
-3.  Use MySQL or PostgreSQL instead of SQLite
+3.  Use MySQL, PostgreSQL, or MSSQL instead of SQLite
 
 ### For Very High-Volume Sites (>1M visits)
 1.  Enable `$autoArchiveOldData = true`

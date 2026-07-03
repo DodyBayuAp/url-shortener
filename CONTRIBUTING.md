@@ -24,7 +24,7 @@ Thank you for your interest in contributing! This document provides guidelines f
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
 3. Make your changes
-4. Test thoroughly with all database types (SQLite, MySQL, PostgreSQL)
+4. Test thoroughly with all database types (SQLite, MySQL, PostgreSQL, MSSQL)
 5. Commit with clear messages (`git commit -m 'Add amazing feature'`)
 6. Push to your branch (`git push origin feature/AmazingFeature`)
 7. Open a Pull Request
@@ -42,6 +42,7 @@ Before submitting a PR, test:
 - ✅ SQLite database
 - ✅ MySQL database (if possible)
 - ✅ PostgreSQL database (if possible)
+- ✅ MSSQL database (if possible)
 - ✅ Both English and Indonesian languages
 - ✅ All user management features
 - ✅ Statistics and analytics
@@ -49,7 +50,7 @@ Before submitting a PR, test:
 
 ### Database Changes
 If modifying database schema:
-- Ensure compatibility with all three database types
+- Ensure compatibility with all four database types
 - Add migration logic for existing installations
 - Update DOCUMENTATION.md with schema changes
 

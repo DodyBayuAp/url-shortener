@@ -4,7 +4,7 @@
 
 ![PHP Version](https://img.shields.io/badge/PHP-%3E%3D7.4-777BB4?style=flat-square&logo=php)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
-![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20PostgreSQL%20%7C%20SQLite-blue?style=flat-square)
+![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20PostgreSQL%20%7C%20SQLite%20%7C%20MSSQL-blue?style=flat-square)
 ![Single File](https://img.shields.io/badge/Single%20File-Yes-orange?style=flat-square)
 ![Stars](https://img.shields.io/github/stars/DodyBayuAp/url-shortener?style=flat-square)
 
@@ -62,6 +62,7 @@ Dirancang untuk kesederhanaan, kemudahan deployment, dan fungsionalitas yang rob
 - **SQLite**: Tanpa konfigurasi, sempurna untuk situs kecil hingga menengah
 - **MySQL**: Opsi production yang robust
 - **PostgreSQL**: Performa tingkat enterprise
+- **SQL Server (MSSQL)**: Dukungan penuh untuk Microsoft SQL Server 2008 R2+
 - Otomatis membuat index untuk performa query optimal
 
 ### 🔌 **API & Integrasi**
@@ -105,7 +106,7 @@ Dirancang untuk kesederhanaan, kemudahan deployment, dan fungsionalitas yang rob
 |---------|-------------|--------|------|--------|
 | **Single File** | ✅ | ❌ | ❌ | ❌ |
 | **Zero Config (SQLite)** | ✅ | ❌ | ❌ | ✅ |
-| **Multi-Database** | ✅ (3 jenis) | ✅ (MySQL saja) | ✅ (MySQL saja) | ✅ (Multiple) |
+| **Multi-Database** | ✅ (4 jenis) | ✅ (MySQL saja) | ✅ (MySQL saja) | ✅ (Multiple) |
 | **Analytics Built-in** | ✅ Advanced | ✅ Basic | ✅ Basic | ✅ Advanced |
 | **QR Code** | ✅ | ❌ | ❌ | ✅ |
 | **API Auth (JWT/PASETO)** | ✅ | ❌ | ❌ | 🟡 (JWT Saja) |
@@ -141,7 +142,7 @@ Dirancang untuk kesederhanaan, kemudahan deployment, dan fungsionalitas yang rob
 *   PHP 7.4 atau lebih tinggi
 *   Ekstensi PDO (biasanya sudah termasuk)
 *   Web Server (Apache/Nginx) dengan URL rewriting *(opsional tapi direkomendasikan)*
-*   Database: MySQL 5.7+, PostgreSQL 9.5+, atau SQLite 3.x
+*   Database: MySQL 5.7+, PostgreSQL 9.5+, SQLite 3.x, atau SQL Server (MSSQL) 2008 R2+
 
 ### Quick Start (3 Langkah)
 
@@ -164,7 +165,7 @@ http://localhost/u/
 ```
 
 **Setup Wizard** akan memandu Anda:
-- **Pilih Database**: SQLite (instan), MySQL, atau PostgreSQL
+- **Pilih Database**: SQLite (instan), MySQL, PostgreSQL, atau SQL Server (MSSQL)
 - **Konfigurasi**: Masukkan kredensial jika menggunakan MySQL/PostgreSQL
 - **Install**: Klik "Simpan & Install" - selesai!
 
