@@ -910,9 +910,12 @@ function generateCode($length = 6) {
 }
 
 // Mendapatkan URL Basis Dinamis
+
+// URL pubblico ufficiale dell'applicazione
 function getBaseUrl() {
-    $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || $_SERVER['SERVER_PORT'] == 443) ? "https" : "http";
-    return $protocol . "://" . $_SERVER['HTTP_HOST'];
+    $baseUrl = getenv('APP_BASE_URL');
+
+    return rtrim($baseUrl, '/');
 }
 
 // Fungsi Geo Location Sederhana (Timeout Cepat)
@@ -2805,5 +2808,3 @@ if (preg_match('/^' . $escapedBase . '\/([a-zA-Z0-9\-_]+)$/', $uri, $matches)) {
 $fallbackUrl = sprintf("%s/admin", defined('BASE_PATH') ? BASE_PATH : '');
 header("Location: $fallbackUrl");
 exit;
-
-
